@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Jungle Climb</title>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --font-display: 'Lilita One', system-ui, sans-serif;
+      --font-body: 'Varela Round', system-ui, sans-serif;
+      --gold: #ffd447;
+      --gold-deep: #d98218;
+      --moss: #48b849;
+      --moss-dark: #256e2b;
+      --stone-dark: #2b1d12;
+      --stone-panel: rgba(42, 28, 16, 0.88);
+      --stone-border: #c99a5b;
+      --cream: #fff6dc;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b2f1e;
+      font-family: var(--font-body);
+      color: var(--cream);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    /* Top HUD bar — offset from top-left to keep host Play menu clear */
+    #hud {
+      display: none;
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(64px, calc(env(safe-area-inset-left) + 56px));
+      right: max(14px, env(safe-area-inset-right));
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #hud.visible {
+      display: flex;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--stone-panel);
+      border: 2px solid var(--stone-border);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .hud-pill.pop {
+      transform: scale(1.1);
+      border-color: var(--gold);
+    }
+
+    .hud-level-badge {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--gold);
+      letter-spacing: 0.03em;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);
+      white-space: nowrap;
+    }
+
+    .hud-level-name {
+      font-size: 13px;
+      color: #f3dfba;
+      white-space: nowrap;
+    }
+
+    .hud-banana-icon {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+    }
+
+    .hud-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #e2c596;
+    }
+
+    .hud-value {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--gold);
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);
+      line-height: 1;
+    }
+
+    .progress-track {
+      width: 100px;
+      height: 12px;
+      background: rgba(16, 10, 5, 0.85);
+      border: 1.5px solid #8c6538;
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #56cc50, #ffd447);
+      border-radius: 999px;
+      transition: width 0.12s ease-out;
+    }
+
+    .hud-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--stone-border);
+      background: var(--stone-panel);
+      color: var(--cream);
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(68, 45, 24, 0.95);
+    }
+
+    .hud-btn:active {
+      transform: translateY(2px) scale(0.97);
+    }
+
+    /* Brief contextual control hint banner */
+    #hint-banner {
+      display: none;
+      position: absolute;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      background: rgba(34, 22, 12, 0.9);
+      border: 2px solid var(--stone-border);
+      border-radius: 14px;
+      padding: 8px 16px;
+      font-size: 14px;
+      color: var(--cream);
+      text-align: center;
+      max-width: min(92vw, 580px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    #hint-banner.visible {
+      display: block;
+    }
+
+    #hint-banner.fading {
+      opacity: 0;
+    }
+
+    /* Toast notification (Checkpoint lit / Level unlocked) */
+    #toast {
+      position: absolute;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(38, 24, 12, 0.94);
+      border: 2px solid var(--gold);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: var(--gold);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: nowrap;
+      z-index: 25;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Title, Level Select & Victory Modals over live scene */
+    .screen-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      background: radial-gradient(circle at center, rgba(20, 30, 16, 0.24) 0%, rgba(16, 12, 8, 0.68) 100%);
+    }
+
+    .screen-overlay.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(92vw, 460px);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(56, 37, 20, 0.96) 0%, rgba(34, 22, 12, 0.97) 100%);
+      border: 3px solid var(--stone-border);
+      border-radius: 22px;
+      padding: 24px 22px 20px;
+      text-align: center;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65), inset 0 2px 0 rgba(255, 232, 175, 0.25);
+    }
+
+    .modal-card.wide-card {
+      width: min(94vw, 620px);
+      padding: 16px 18px 14px;
+    }
+
+    .game-title {
+      font-family: var(--font-display);
+      font-size: clamp(34px, 7.5vw, 52px);
+      line-height: 0.98;
+      margin: 0 0 6px;
+      color: var(--gold);
+      text-shadow: 0 4px 0 #6e3b09, 0 8px 16px rgba(0, 0, 0, 0.65);
+      letter-spacing: 0.02em;
+    }
+
+    .modal-heading {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 5.5vw, 34px);
+      line-height: 1.05;
+      margin: 0 0 3px;
+      color: var(--gold);
+      text-shadow: 0 3px 0 #6e3b09, 0 6px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    .game-subtitle {
+      font-size: 14px;
+      color: #f3dfba;
+      margin: 0 0 10px;
+      line-height: 1.3;
+    }
+
+    .controls-box {
+      background: rgba(20, 13, 7, 0.6);
+      border: 1.5px solid rgba(201, 154, 91, 0.45);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin: 0 0 18px;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #f5e6c8;
+    }
+
+    .controls-box strong {
+      color: var(--gold);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 156px;
+      min-height: 50px;
+      padding: 11px 24px;
+      border-radius: 16px;
+      border: 3px solid #fff0a8;
+      background: linear-gradient(180deg, #62d458 0%, #2f9436 100%);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 5px 0 #1c5c22, 0 10px 20px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.07);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #1c5c22, 0 6px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .secondary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 124px;
+      min-height: 44px;
+      padding: 8px 18px;
+      border-radius: 14px;
+      border: 2.5px solid var(--stone-border);
+      background: linear-gradient(180deg, #6b4726 0%, #442b14 100%);
+      color: var(--cream);
+      font-family: var(--font-display);
+      font-size: 18px;
+      letter-spacing: 0.03em;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 4px 0 #261609, 0 8px 16px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .secondary-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .secondary-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #261609;
+    }
+
+    .gold-btn {
+      border-color: #fff2b2;
+      background: linear-gradient(180deg, #f3b534 0%, #c67612 100%);
+      color: #fffdf5;
+      box-shadow: 0 4px 0 #7b4405, 0 8px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .best-record {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #e6c68b;
+    }
+
+    /* 5-Level Selection Cards */
+    .level-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin: 8px 0 12px;
+      text-align: left;
+    }
+
+    .level-card {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 14px;
+      border: 2px solid var(--stone-border);
+      background: rgba(24, 15, 8, 0.78);
+      color: var(--cream);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .level-card:hover:not(.locked) {
+      background: rgba(64, 42, 22, 0.92);
+      border-color: var(--gold);
+      transform: translateY(-1px);
+    }
+
+    .level-card:active:not(.locked) {
+      transform: translateY(1px);
+    }
+
+    .level-card.completed {
+      border-color: #6bd462;
+      background: rgba(26, 44, 22, 0.76);
+    }
+
+    .level-card.locked {
+      opacity: 0.58;
+      border-color: rgba(160, 128, 88, 0.45);
+      background: rgba(22, 16, 12, 0.72);
+      cursor: not-allowed;
+    }
+
+    .level-num {
+      flex-shrink: 0;
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #e5a938 0%, #a96412 100%);
+      border: 2px solid #fff0a8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: #ffffff;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+    }
+
+    .level-card.completed .level-num {
+      background: linear-gradient(180deg, #62d458 0%, #2f9436 100%);
+    }
+
+    .level-card.locked .level-num {
+      background: #46382b;
+      border-color: #7d6852;
+      color: #bba992;
+    }
+
+    .level-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .level-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .level-name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--gold);
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+    }
+
+    .level-card.locked .level-name {
+      color: #cbb9a0;
+    }
+
+    .level-desc {
+      font-size: 12.5px;
+      color: #ebd7b3;
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .level-stats {
+      font-size: 11.5px;
+      color: #b9e8a8;
+      margin-top: 3px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .level-card.locked .level-stats {
+      color: #a99882;
+    }
+
+    .level-action-pill {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.03em;
+      background: linear-gradient(180deg, #62d458 0%, #2f9436 100%);
+      border: 1.5px solid #fff0a8;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+
+    .level-card.completed .level-action-pill {
+      background: linear-gradient(180deg, #f3b534 0%, #c67612 100%);
+    }
+
+    .level-card.locked .level-action-pill {
+      background: rgba(58, 45, 34, 0.9);
+      border-color: #7d6852;
+      color: #c2b19b;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+
+    .stat-tile {
+      background: rgba(20, 13, 7, 0.65);
+      border: 1.5px solid rgba(201, 154, 91, 0.45);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+
+    .stat-tile-val {
+      font-family: var(--font-display);
+      font-size: 22px;
+      color: var(--gold);
+    }
+
+    .stat-tile-lbl {
+      font-size: 12px;
+      color: #d9bd90;
+      margin-top: 2px;
+    }
+
+    /* Mobile Touch Controls (shown on touch devices during gameplay) */
+    #touch-controls {
+      display: none;
+      position: absolute;
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    #touch-controls.visible {
+      display: flex;
+    }
+
+    .touch-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .touch-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 2.5px solid var(--stone-border);
+      background: rgba(42, 28, 16, 0.82);
+      color: var(--cream);
+      font-family: var(--font-display);
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .touch-btn.jump-btn {
+      width: 74px;
+      height: 74px;
+      background: linear-gradient(180deg, rgba(98, 212, 88, 0.92), rgba(47, 148, 54, 0.94));
+      border-color: #fff0a8;
+      font-size: 16px;
+    }
+
+    .touch-btn.active {
+      transform: scale(0.92);
+      filter: brightness(1.2);
+    }
+
+    @media (max-width: 640px) {
+      #hud {
+        left: max(56px, calc(env(safe-area-inset-left) + 52px));
+      }
+      .hud-level-name,
+      .hud-label {
+        display: none;
+      }
+      .progress-track {
+        width: 64px;
+      }
+      .hud-value {
+        font-size: 17px;
+      }
+      .hud-pill {
+        padding: 5px 9px;
+      }
+      .hud-btn {
+        padding: 6px 9px;
+        font-size: 13px;
+      }
+      #hint-banner {
+        bottom: 96px;
+        font-size: 13px;
+      }
+      .level-card {
+        padding: 10px 11px;
+        gap: 10px;
+      }
+      .level-name {
+        font-size: 16px;
+      }
+      .level-desc {
+        font-size: 12px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .modal-card {
+        padding: 12px 16px 12px;
+      }
+      .game-title {
+        font-size: 30px;
+        margin-bottom: 4px;
+      }
+      .game-subtitle {
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      .controls-box {
+        padding: 8px 12px;
+        margin-bottom: 10px;
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      .primary-btn {
+        min-height: 44px;
+        padding: 8px 20px;
+        font-size: 19px;
+      }
+      .secondary-btn {
+        min-height: 44px;
+        padding: 8px 14px;
+        font-size: 16px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Active Gameplay HUD -->
+    <div id="hud">
+      <div class="hud-cluster">
+        <div class="hud-pill" aria-label="Current Level">
+          <span id="hud-level-badge" class="hud-level-badge">LVL 1</span>
+          <span id="hud-level-name" class="hud-level-name">Jungle Beginning</span>
+        </div>
+        <div class="hud-pill" aria-label="Climb Progress">
+          <span class="hud-label">Climb</span>
+          <div class="progress-track">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+          <span id="hud-height" class="hud-value">0m</span>
+        </div>
+        <div id="hud-banana-pill" class="hud-pill" aria-label="Bananas">
+          <img class="hud-banana-icon" src="assets/sprites/banana.png" alt="">
+          <span class="hud-label">Bananas</span>
+          <span id="hud-bananas" class="hud-value">0/20</span>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <button id="btn-hud-levels" class="hud-btn" type="button" title="Select Level">Levels</button>
+        <button id="btn-checkpoint" class="hud-btn" type="button" title="Respawn at Checkpoint (R)">Checkpoint</button>
+        <button id="btn-restart" class="hud-btn" type="button" title="Restart Level">Restart</button>
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Sound">Sound</button>
+      </div>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="hint-banner"></div>
+
+    <!-- Touch Controls (Mobile / Coarse Pointer) -->
+    <div id="touch-controls">
+      <div class="touch-group">
+        <button id="touch-left" class="touch-btn" type="button" aria-label="Move Left">◀</button>
+        <button id="touch-right" class="touch-btn" type="button" aria-label="Move Right">▶</button>
+      </div>
+      <div class="touch-group">
+        <button id="touch-jump" class="touch-btn jump-btn" type="button" aria-label="Jump">JUMP</button>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="screen-overlay visible">
+      <div class="modal-card">
+        <h1 class="game-title">JUNGLE CLIMB</h1>
+        <p class="game-subtitle">Conquer 5 escalating jungle levels, collect golden bananas, and claim the Ancient Temple reward!</p>
+        <div id="title-controls-copy" class="controls-box">
+          <div><strong>A / D or Arrows:</strong> Run &amp; steer in mid-air</div>
+          <div><strong>W / Up / Space:</strong> Jump &amp; wall-jump off stone walls</div>
+          <div><strong>Ride moving vines</strong>, dodge stone traps, and find <strong>hidden banana bunches</strong>!</div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-play" class="primary-btn" type="button">PLAY</button>
+          <button id="btn-open-levels" class="secondary-btn" type="button">LEVELS</button>
+        </div>
+        <div id="title-best" class="best-record"></div>
+      </div>
+    </div>
+
+    <!-- 5-Level Selection Overlay -->
+    <div id="level-select-overlay" class="screen-overlay">
+      <div class="modal-card wide-card">
+        <h2 class="modal-heading">SELECT LEVEL</h2>
+        <p class="game-subtitle">Complete each climb to unlock the next challenge. Replay completed levels anytime!</p>
+        <div id="level-list" class="level-list"></div>
+        <div class="btn-row">
+          <button id="btn-levels-back" class="secondary-btn" type="button">BACK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Completion Overlay -->
+    <div id="victory-overlay" class="screen-overlay">
+      <div class="modal-card">
+        <h1 id="vic-title" class="game-title">LEVEL COMPLETE!</h1>
+        <p id="vic-subtitle" class="game-subtitle">The Golden Banana Shrine is yours!</p>
+        <div class="stats-grid">
+          <div class="stat-tile">
+            <div id="vic-time" class="stat-tile-val">0:00</div>
+            <div class="stat-tile-lbl">Climb Time</div>
+          </div>
+          <div class="stat-tile">
+            <div id="vic-bananas" class="stat-tile-val">0/20</div>
+            <div class="stat-tile-lbl">Bananas</div>
+          </div>
+          <div class="stat-tile">
+            <div id="vic-score" class="stat-tile-val">0</div>
+            <div class="stat-tile-lbl">Score</div>
+          </div>
+        </div>
+        <div id="vic-best" class="best-record" style="margin: 0 0 16px;"></div>
+        <div class="btn-row">
+          <button id="btn-next-level" class="primary-btn" type="button">NEXT LEVEL</button>
+          <button id="btn-play-again" class="secondary-btn gold-btn" type="button">REPLAY</button>
+          <button id="btn-vic-levels" class="secondary-btn" type="button">LEVEL SELECT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
